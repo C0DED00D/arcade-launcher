@@ -27,7 +27,9 @@ sealed class GameRunner
         {
             "jaguar" => JaguarStart(paths, g, s),
             "dreamcast" => FlycastStart(paths, g, s),
-            "saturn" => MednafenStart(paths, g),
+            "saturn" or "psx" => MednafenStart(paths, g),
+            "ps2" => Pcsx2Start(paths, g, s),
+            "xbox360" => XeniaStart(paths, g),
             _ => MameStart(paths, g, s, input, seats),
         };
         Log.Write($"start: {Path.GetFileNameWithoutExtension(psi.FileName)} {psi.Arguments}");
@@ -43,10 +45,56 @@ sealed class GameRunner
     // Cheats (e.g. credits locked at 99) live in cheats\ss.cht, keyed by the disc's MD5.
     static ProcessStartInfo MednafenStart(Paths paths, GameInfo g)
     {
-        var args = "-video.fs 1 -ss.region_autodetect 1 -ss.region_default na -cheats 1 -ss.shader goat -ss.stretch aspect";
+        // PlayStation (psx\) runs in the same Mednafen with the same look; its BIOS is firmware\scph5501.bin (US)
+        var args = g.System == "psx"
+            ? "-video.fs 1 -psx.region_autodetect 1 -psx.region_default na -cheats 1 -psx.shader goat -psx.stretch aspect"
+            : "-video.fs 1 -ss.region_autodetect 1 -ss.region_default na -cheats 1 -ss.shader goat -ss.stretch aspect";
         return new ProcessStartInfo(paths.MednafenExe, $"{args} \"{g.FilePath}\"")
         {
             WorkingDirectory = paths.MednafenDir, UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardError = true, RedirectStandardOutput = true,
+        };
+    }
+
+    // PlayStation 2: PCSX2 (Qt), portable (portable.txt), settings in emulators\pcsx2\inis\PCSX2.ini: Vulkan at 5x,
+    // US BIOS, X-Arcade halves as XInput-0/1 = pads 1/2. -batch quits PCSX2 when the game is closed, -nogui keeps its
+    // game list window away. CRT look = PCSX2's own Lottes CRT TV shader, off when the menu's game CRT setting (Y) is.
+    static ProcessStartInfo Pcsx2Start(Paths paths, GameInfo g, Settings s)
+    {
+        try
+        {
+            var want = new Dictionary<string, Dictionary<string, string>>
+            {
+                ["UI"] = new() { ["StartFullscreen"] = "true", ["ConfirmShutdown"] = "false", ["SetupWizardIncomplete"] = "false" },
+                ["EmuCore/GS"] = new() { ["TVShader"] = s.GameCrt == "off" ? "0" : "5" },
+            };
+            // The BIOS named in the ini (the US SCPH-70012 by default) or else any .bin dump in bios\
+            var biosDir = Path.Combine(paths.Pcsx2Dir, "bios");
+            var named = File.ReadLines(paths.Pcsx2Config).Select(l => l.Split('=', 2))
+                .FirstOrDefault(p => p.Length == 2 && p[0].Trim().Equals("BIOS", StringComparison.OrdinalIgnoreCase))?[1].Trim();
+            if (string.IsNullOrEmpty(named) || !File.Exists(Path.Combine(biosDir, named)))
+            {
+                var any = Directory.Exists(biosDir) ? Directory.GetFiles(biosDir, "*.bin").OrderBy(f => f).FirstOrDefault() : null;
+                if (any != null) want["Filenames"] = new() { ["BIOS"] = Path.GetFileName(any) };
+            }
+            IniSet(paths.Pcsx2Config, want);
+        }
+        catch (Exception e) { Log.Write("PCSX2 config not updated: " + e.Message); }
+        return new ProcessStartInfo(paths.Pcsx2Exe, $"-batch -nogui -fullscreen -- \"{g.FilePath}\"")
+        {
+            WorkingDirectory = paths.Pcsx2Dir, UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardError = true, RedirectStandardOutput = true,
+        };
+    }
+
+    // Xbox 360: Xenia Canary, full screen. Portable (portable.txt beside the exe), so xenia-canary.config.toml, saves
+    // and installed content stay in emulators\xenia. Options on the command line apply to this run only. XInput only
+    // (hid=xinput): XInput slot 1 = player 1 = the X-Arcade's left side; SDL could number the pads the other way round.
+    static ProcessStartInfo XeniaStart(Paths paths, GameInfo g)
+    {
+        return new ProcessStartInfo(paths.XeniaExe, $"--fullscreen=true --hid=xinput \"{g.FilePath}\"")
+        {
+            WorkingDirectory = paths.XeniaDir, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardError = true, RedirectStandardOutput = true,
         };
     }
@@ -227,6 +275,11 @@ sealed class GameRunner
                 double mon = (double)screen.Width / screen.Height, pic = 4.0 / 3.0 * g.Screens;
                 resX = (int)Math.Round(g.Width * g.Screens * Math.Max(1.0, mon / pic));
                 resY = (int)Math.Round(g.Height * Math.Max(1.0, pic / mon));
+            }
+            if (g.CrtLines > 0 && rotate == 0)
+            {
+                double k = (double)g.CrtLines / g.Height;
+                resX = (int)Math.Round(resX * k); resY = (int)Math.Round(resY * k);
             }
             var preset = Path.Combine(paths.MameDir, "reshade", "GuestCRT.ini");
             var lines = File.Exists(preset) ? File.ReadAllLines(preset).ToList() : new List<string> { "Techniques=CRT_Guest_Advanced@CRT-Guest-Advanced.fx" };

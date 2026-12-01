@@ -10,8 +10,10 @@
   Emulators (all stock official builds, nothing custom-compiled):
     mame      MAME 0.289                https://www.mamedev.org            (arcade games)
     flycast   Flycast 2.7               https://github.com/flyinghead/flycast  (Dreamcast / Naomi)
-    mednafen  Mednafen 1.32.1           https://mednafen.github.io         (Sega Saturn)
+    mednafen  Mednafen 1.32.1           https://mednafen.github.io         (Sega Saturn, PlayStation)
     bigpemu   BigPEmu 1.221             https://www.richwhitehouse.com/jaguar  (Atari Jaguar)
+    pcsx2     PCSX2 2.8.2               https://pcsx2.net                  (PlayStation 2)
+    xenia     Xenia Canary 02d2cb5      https://github.com/xenia-canary/xenia-canary  (Xbox 360)
     reshade   ReShade 6.8.0             https://reshade.me                 (CRT shaders for MAME and Flycast)
   Only MAME is required; the console systems simply don't appear in the menu without theirs.
 
@@ -58,6 +60,13 @@ $Packages = @(
        Url = 'https://mednafen.github.io/releases/files/mednafen-1.32.1-win64.zip'; Sha256 = $null },
     @{ Name = 'bigpemu'; Version = '1.221'; Kind = 'zip'
        Url = 'https://www.richwhitehouse.com/jaguar/builds/BigPEmu_v1221.zip'; Sha256 = $null },
+    # PCSX2 ships as .7z: unpacked with Windows' own tar (bsdtar reads 7z on Windows 11) or 7-Zip if installed
+    @{ Name = 'pcsx2'; Version = '2.8.2'; Kind = '7z'
+       Url = 'https://github.com/PCSX2/pcsx2/releases/download/v2.8.2/pcsx2-v2.8.2-windows-x64-Qt.7z'
+       Sha256 = '7dfc829ca1994cc1045ac49f05e39b6cf968b72e6a374c40e05c2a2b4ac200b4' },
+    # Xenia Canary has no numbered releases: this is the build named by its commit. portable.txt is created below.
+    @{ Name = 'xenia'; Version = '02d2cb5'; Kind = 'zip'
+       Url = 'https://github.com/xenia-canary/xenia-canary-releases/releases/download/02d2cb5/xenia_canary_windows_.zip'; Sha256 = $null },
     @{ Name = 'reshade'; Version = '6.8.0'; Kind = 'reshade'
        Url = 'https://reshade.me/downloads/ReShade_Setup_6.8.0.exe'; Sha256 = $null }
 )
@@ -116,6 +125,18 @@ function Install-Zip($pkg) {
     $tmp = New-TempDir
     try {
         [IO.Compression.ZipFile]::ExtractToDirectory($file, $tmp)
+        Copy-KeepExisting (Get-ContentRoot $tmp) (Join-Path $Emu $pkg.Name)
+    } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+function Install-7z($pkg) {
+    $file = Get-Download $pkg.Url $pkg.Sha256
+    $tmp = New-TempDir
+    try {
+        $sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe'
+        if (Test-Path $sevenZip) { & $sevenZip x $file "-o$tmp" -y | Out-Null }
+        else { & tar.exe -xf $file -C $tmp }
+        if ($LASTEXITCODE -ne 0) { throw "couldn't unpack $file (exit code $LASTEXITCODE; installing 7-Zip fixes this on older Windows)" }
         Copy-KeepExisting (Get-ContentRoot $tmp) (Join-Path $Emu $pkg.Name)
     } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 }
@@ -206,6 +227,7 @@ foreach ($pkg in $selected) {
         switch ($pkg.Kind) {
             'sfx' { Install-Mame $pkg }
             'zip' { Install-Zip $pkg }
+            '7z' { Install-7z $pkg }
             'reshade' { Install-ReShade $pkg; Install-ShaderTextures }
         }
     } catch {
@@ -215,7 +237,13 @@ foreach ($pkg in $selected) {
 }
 
 Write-Step 'folders and local config'
-foreach ($d in 'roms', 'dreamcast', 'jaguar', 'saturn', 'data', 'work', 'app') { New-Item -ItemType Directory -Force (Join-Path $Root $d) | Out-Null }
+foreach ($d in 'roms', 'dreamcast', 'jaguar', 'saturn', 'psx', 'ps2', 'xbox360', 'data', 'work', 'app') { New-Item -ItemType Directory -Force (Join-Path $Root $d) | Out-Null }
+# Xenia and PCSX2 keep their config, saves and caches beside the exe when portable.txt is there
+foreach ($portable in (Join-Path $Emu 'xenia\portable.txt'), (Join-Path $Emu 'pcsx2\portable.txt')) {
+    if ((Test-Path (Join-Path (Split-Path $portable) '*.exe')) -and -not (Test-Path $portable)) { New-Item -ItemType File $portable | Out-Null }
+}
+$ps2Bios = Join-Path $Emu 'pcsx2\bios'
+if (Test-Path (Join-Path $Emu 'pcsx2\pcsx2-qt.exe')) { New-Item -ItemType Directory -Force $ps2Bios | Out-Null }
 $localLua = Join-Path $Emu 'mame\plugins\freeplay\local.lua'
 if ((Test-Path (Split-Path $localLua)) -and -not (Test-Path $localLua)) {
     Copy-Item (Join-Path $Emu 'mame\plugins\freeplay\local.example.lua') $localLua
@@ -250,8 +278,11 @@ Write-Host @'
 
 Next:
   * Put your own MAME ROM sets (matching MAME 0.289) in roms\.
-  * Dreamcast discs in dreamcast\, Jaguar images in jaguar\, Saturn discs in saturn\ (see README.md).
-  * Saturn needs its BIOS in emulators\mednafen\firmware\ (mpr-17933.bin for US/EU).
+  * Dreamcast discs in dreamcast\, Jaguar images in jaguar\, Saturn discs in saturn\, PlayStation discs in psx\,
+    PlayStation 2 discs in ps2\ (.iso or .chd), Xbox 360 discs in xbox360\ (see README.md).
+  * Saturn needs its BIOS in emulators\mednafen\firmware\ (mpr-17933.bin for US/EU), PlayStation scph5501.bin there.
+  * PlayStation 2 needs a BIOS dump (.bin) in emulators\pcsx2\bios\.
+  * Xenia shows a one-time disclaimer on its first game: answer it once and it won't come back.
   * Controls: config\input.json is written on first start. Run  app\ArcadeLauncher.exe --input-test  to see the
     name of every button on your controllers. See docs\input.md.
   * Start app\ArcadeLauncher.exe.

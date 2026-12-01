@@ -165,10 +165,12 @@ MAME's *Input (this machine)* menu shows a game's button count (as do the `<cont
 
 ## Other emulators
 
-Flycast, Mednafen and BigPEmu keep their own control mappings; the launcher's `Hotkeys.ExitGame` works on top of all of them.
+Flycast, Mednafen, PCSX2, Xenia and BigPEmu keep their own control mappings; the launcher's `Hotkeys.ExitGame` works on top of all of them.
 
 | Emulator | Where controls are set |
 |---|---|
-| Flycast (Dreamcast / Naomi) | Maps XInput pads by itself. Other controllers: Settings → Controls in Flycast (Tab during a game); saved in `emulators\flycast\mappings\` |
-| Mednafen (Saturn) | Keyboard by default (arrows, Enter = Start, J/K/L = A/B/C). Map a controller in game with Alt+Shift+1 (port 1); saved in `emulators\mednafen\mednafen.cfg` |
+| Flycast (Dreamcast / Naomi) | Maps XInput pads by itself. Other controllers: Settings → Controls in Flycast (Tab during a game); saved in `emulators\flycast\mappings\`. Which pad is which player: `[input] maple_sdl_joystick_N = port` in `emu.cfg` (SDL may number an X-Arcade's two halves right side first) |
+| Mednafen (Saturn, PlayStation) | Keyboard by default (arrows, Enter = Start, J/K/L = A/B/C). Map a controller in game with Alt+Shift+1 (port 1); saved in `emulators\mednafen\mednafen.cfg`. XInput pads there are `joystick 0x…0000` (player 1) and `0x…0001` (player 2): `button_0`–`3` d-pad, `4` Start, `5` Back, `8` LB, `9` RB, `12` A, `13` B, `14` X, `15` Y, `abs_4+` / `abs_5+` LT / RT |
+| PCSX2 (PlayStation 2) | XInput pads: `[Pad1]` = XInput slot 1, `[Pad2]` = slot 2 in `emulators\pcsx2\inis\PCSX2.ini` (B/A/X/Y = Cross/Circle/Square/Triangle, so an X-Arcade's main button, which sends B, is Cross; LB/RB = L1/R1, LT/RT = L2/R2, Back = Select; d-pad and left stick both steer). Other controllers: Settings → Controllers in PCSX2 |
+| Xenia (Xbox 360) | XInput pads, player 1 = XInput slot 1 (`hid = "xinput"` in `xenia-canary.config.toml`, also passed by the launcher) |
 | BigPEmu (Jaguar) | Input → Auto-Assign Devices handles known pads; anything else in BigPEmu's Input menu; saved in `emulators\bigpemu\UserData\` |

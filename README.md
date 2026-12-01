@@ -3,7 +3,7 @@
 A full-screen arcade front end for Windows, built to feel like walking up to a cabinet: the menu is drawn on a simulated CRT (phosphor glow, scanline beams, slot mask, curved glass, power-on/off), every game runs with a CRT shader, and every game is on free play.
 
 - **Arcade games** in [MAME](https://www.mamedev.org), with [CRT-Guest-Advanced](https://github.com/HelelSingh/CRT-Guest-ReShade) through [ReShade](https://reshade.me) on raster games and a tuned HLSL vector look on vector games
-- **Sega Dreamcast / Naomi** in [Flycast](https://github.com/flyinghead/flycast), **Sega Saturn** in [Mednafen](https://mednafen.github.io), **Atari Jaguar** in [BigPEmu](https://www.richwhitehouse.com/jaguar), all with matching CRT looks
+- **Sega Dreamcast / Naomi** in [Flycast](https://github.com/flyinghead/flycast), **Sega Saturn** and **PlayStation** in [Mednafen](https://mednafen.github.io), **PlayStation 2** in [PCSX2](https://pcsx2.net), **Xbox 360** in [Xenia Canary](https://github.com/xenia-canary/xenia-canary), **Atari Jaguar** in [BigPEmu](https://www.richwhitehouse.com/jaguar), all with matching CRT looks
 - **Any controller**: keyboard, arcade encoders, XInput pads, DirectInput sticks and pads, trackballs. One file maps them for the menu, the hotkeys and MAME ([docs/input.md](docs/input.md))
 - **Free play everywhere** (a MAME plugin): sets the game's Free Play DIP switch where it has one, otherwise makes Start drop a coin in first
 - **Save states** (a MAME plugin): 10 rotating slots with screenshots and a picker; offered when a game with saves starts
@@ -29,10 +29,12 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Shortcut
 | MAME | 0.289 | arcade games |
 | ReShade | 6.8.0 | CRT shaders for MAME and Flycast (installed as a local DLL, switched per game; nothing system-wide) |
 | Flycast | 2.7 | Dreamcast, Naomi, Atomiswave |
-| Mednafen | 1.32.1 | Sega Saturn |
+| Mednafen | 1.32.1 | Sega Saturn, PlayStation |
+| PCSX2 | 2.8.2 | PlayStation 2 |
 | BigPEmu | 1.221 | Atari Jaguar |
+| Xenia Canary | 02d2cb5 | Xbox 360 |
 
-All are stock official builds; nothing is custom-compiled. What this repository adds on top: the MAME plugins `freeplay` and `savestates`, MAME settings (`mame.ini`, HLSL presets in `ini\`, a bgfx chain), the ReShade presets, a CRT shader for Flycast/ReShade and BigPEmu, and a patched CRT-Guest-Advanced (vertical-game rotation and a ReShade 6 fix).
+All are stock official builds; nothing is custom-compiled. What this repository adds on top: the MAME plugins `freeplay` and `savestates`, MAME settings (`mame.ini`, HLSL presets in `ini\`, a bgfx chain), the ReShade presets, PCSX2 settings (`inis\PCSX2.ini`: Vulkan, two XInput pads, its built-in CRT shader), a CRT shader for Flycast/ReShade and BigPEmu, and a patched CRT-Guest-Advanced (vertical-game rotation and a ReShade 6 fix).
 
 ## Adding games
 
@@ -42,6 +44,9 @@ All are stock official builds; nothing is custom-compiled. What this repository 
 | `dreamcast\` | Dreamcast discs (`.chd`, `.gdi` + tracks, `.cdi`, `.cue`), a folder each, named after the game, e.g. `dreamcast\Some Game (USA)\Some Game (USA).chd`. Naomi / Atomiswave MAME-format zips too, with `naomi.zip` / `awbios.zip` beside them |
 | `saturn\` | Saturn discs (`.cue` + `.bin`, `.chd`, `.ccd`), a folder each. Needs the BIOS in `emulators\mednafen\firmware\` (`mpr-17933.bin`, US/EU) |
 | `jaguar\` | Jaguar images (`.j64`, `.jag`, `.rom`, `.abs`, `.cof`…) |
+| `psx\` | PlayStation discs (`.cue` + `.bin`, `.chd`, `.ccd`, `.m3u`), a folder each, run by Mednafen. Needs the BIOS in `emulators\mednafen\firmware\` (`scph5501.bin`, US) |
+| `ps2\` | PlayStation 2 discs (`.iso`, `.chd`, `.cso`), a folder each, run by PCSX2. PCSX2 can't open `.cue`, so convert CD games first: `emulators\mame\chdman createcd -i game.cue -o game.chd`. Needs a BIOS dump (`.bin`) in `emulators\pcsx2\bios\` |
+| `xbox360\` | Xbox 360 discs (`.iso`, or an extracted game's `default.xex` in a folder named after the game), run by Xenia Canary. No BIOS. Xenia maps XInput pads by itself |
 
 Restart the launcher to pick up new games; the boot screen shows each one being checked. Games whose files are incomplete are listed in red with the missing files.
 

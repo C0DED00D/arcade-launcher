@@ -27,6 +27,14 @@ class Paths
     public string SaturnDir => Path.Combine(Root, "saturn");
     public string MednafenDir => Path.Combine(Root, "emulators", "mednafen");
     public string MednafenExe => Path.Combine(MednafenDir, "mednafen.exe");  // portable: mednafen.cfg, firmware\, cheats\ beside it
+    public string PsxDir => Path.Combine(Root, "psx");                       // PlayStation discs, also run by Mednafen
+    public string Ps2Dir => Path.Combine(Root, "ps2");                       // PlayStation 2 discs, run by PCSX2
+    public string Pcsx2Dir => Path.Combine(Root, "emulators", "pcsx2");
+    public string Pcsx2Exe => Path.Combine(Pcsx2Dir, "pcsx2-qt.exe");        // portable (portable.txt): inis\, bios\, memcards\ beside it
+    public string Pcsx2Config => Path.Combine(Pcsx2Dir, "inis", "PCSX2.ini");
+    public string Xbox360Dir => Path.Combine(Root, "xbox360");
+    public string XeniaDir => Path.Combine(Root, "emulators", "xenia");
+    public string XeniaExe => Path.Combine(XeniaDir, "xenia_canary.exe");   // portable (portable.txt): config and saves beside it
     public string Settings => Path.Combine(Root, "config", "settings.json");
     public string InputConfig => Path.Combine(Root, "config", "input.json");
     public string GameOverrides => Path.Combine(Root, "config", "games.json");

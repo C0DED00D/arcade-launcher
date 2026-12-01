@@ -349,7 +349,7 @@ sealed class MainForm : Form
         r.Tick(dt, _settings.ExitHoldSeconds);
         if (r.Exited)
         {
-            Log.Write($"{r.Game.System switch { "arcade" => "MAME", "jaguar" => "BigPEmu", "saturn" => "Mednafen", _ => "Flycast" }} ended: exit code {r.ExitCode} after {r.RunTime.TotalSeconds:0}s");
+            Log.Write($"{r.Game.System switch { "arcade" => "MAME", "jaguar" => "BigPEmu", "saturn" or "psx" => "Mednafen", "ps2" => "PCSX2", "xbox360" => "Xenia", _ => "Flycast" }} ended: exit code {r.ExitCode} after {r.RunTime.TotalSeconds:0}s");
             double now = _clock.Elapsed.TotalSeconds;
             if (r.ExitCode != 0 && r.RunTime.TotalSeconds < 8)
             {

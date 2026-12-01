@@ -7,7 +7,7 @@ namespace ArcadeLauncher;
 
 public class GameInfo
 {
-    public string System { get; set; } = "arcade";  // "arcade" (MAME), "jaguar" (BigPEmu) or "dreamcast" (Flycast: discs and Naomi zips)
+    public string System { get; set; } = "arcade";  // "arcade" (MAME), "jaguar" (BigPEmu), "dreamcast" (Flycast: discs and Naomi zips), "saturn"/"psx" (Mednafen), "ps2" (PCSX2), "xbox360" (Xenia)
     public string? FilePath { get; set; }           // console games: the image to load
     public string Zip { get; set; } = "";           // file name in roms\
     public long ZipSize { get; set; }
@@ -40,6 +40,12 @@ public class GameInfo
     /// <summary>Dreamcast games: run with the ReShade CRT filter (config\games.json "crt": true). Off unless asked for.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public bool Crt { get; set; }
     /// <summary>
+    /// MAME games: scanlines the CRT shader draws (config\games.json "crtLines"), when the game's own line count is too
+    /// MAME's listed size is wrong for the shader: CRT-Guest treats ~400+ lines as interlaced and draws none (Simpsons
+    /// Bowling is listed 640x480 but draws 512x240: 240).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore] public int CrtLines { get; set; }
+    /// <summary>
     /// Games whose player slots are fixed characters (config\games.json "characters", one per slot in slot order; a
     /// clone uses its parent's): the launcher shows a character select first (CharSelect).
     /// </summary>
@@ -55,6 +61,7 @@ public class GameInfo
                 "joy8" => "8-way joystick", "joy4" => "4-way joystick", "joy2" => "2-way joystick", "doublejoy" => "twin sticks",
                 "stick" => "analog yoke", "dial" => "spinner", "paddle" => "paddle", "trackball" => "trackball",
                 "pedal" => "pedal", "lightgun" => "light gun", "positional" => "wheel", "jaguar" => "Atari Jaguar pad", "dcpad" => "Dreamcast pad", "sspad" => "Saturn pad",
+                "psxpad" => "PlayStation pad", "ps2pad" => "PlayStation 2 pad", "x360pad" => "Xbox 360 pad",
                 _ => c,
             });
         if (Buttons > 0) parts.Add(Buttons == 1 ? "1 button" : $"{Buttons} buttons");
@@ -133,6 +140,9 @@ class Library
         result.AddRange(ScanJaguar(progress));
         result.AddRange(ScanDreamcast(progress));
         result.AddRange(ScanSaturn(progress));
+        result.AddRange(ScanPsx(progress));
+        result.AddRange(ScanPs2(progress));
+        result.AddRange(ScanXbox360(progress));
         ApplyOverrides(result);
         Games = result;
     }
@@ -269,6 +279,92 @@ class Library
         return list;
     }
 
+    /// <summary>
+    /// PlayStation discs in psx\ (a folder each, like saturn\), run by Mednafen. Needs the BIOS in
+    /// emulators\mednafen\firmware (scph5501.bin US; scph5500.bin JP and scph5502.bin EU for discs from there).
+    /// </summary>
+    List<GameInfo> ScanPsx(Action<string, string>? progress)
+    {
+        var list = new List<GameInfo>();
+        if (!Directory.Exists(_paths.PsxDir) || !File.Exists(_paths.MednafenExe)) return list;
+        bool bios = File.Exists(Path.Combine(_paths.MednafenDir, "firmware", "scph5501.bin"));
+        foreach (var file in Directory.GetFiles(_paths.PsxDir, "*", SearchOption.AllDirectories).OrderBy(f => f))
+        {
+            string ext = Path.GetExtension(file).ToLowerInvariant();
+            if (ext is not (".cue" or ".chd" or ".ccd" or ".m3u")) continue;
+            var g = DiscGame(file, _paths.PsxDir, "psx", "ps_", "Sony PlayStation", "psxpad");
+            g.Runnable = bios;
+            if (!bios) { g.Missing.Add("scph5501.bin"); g.Problem = "needs the PlayStation BIOS (emulators\\mednafen\\firmware\\scph5501.bin)"; }
+            if (list.Any(o => o.Set == g.Set)) continue;
+            list.Add(g);
+            progress?.Invoke(g.Set.ToUpperInvariant(), "PS");
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// PlayStation 2 discs in ps2\ (a folder each, like psx\: .iso or .chd), run by PCSX2. PCSX2 can't open a .cue,
+    /// so CD games (cue + bin) are converted first: chdman createcd -i game.cue -o game.chd.
+    /// Needs a PS2 BIOS (any .bin) in emulators\pcsx2\bios; PCSX2 uses the one named in inis\PCSX2.ini.
+    /// </summary>
+    List<GameInfo> ScanPs2(Action<string, string>? progress)
+    {
+        var list = new List<GameInfo>();
+        if (!Directory.Exists(_paths.Ps2Dir) || !File.Exists(_paths.Pcsx2Exe)) return list;
+        var biosDir = Path.Combine(_paths.Pcsx2Dir, "bios");
+        bool bios = Directory.Exists(biosDir) && Directory.GetFiles(biosDir, "*.bin").Length > 0;
+        foreach (var file in Directory.GetFiles(_paths.Ps2Dir, "*", SearchOption.AllDirectories).OrderBy(f => f))
+        {
+            string ext = Path.GetExtension(file).ToLowerInvariant();
+            if (ext is not (".chd" or ".iso" or ".cso" or ".m3u")) continue;
+            var g = DiscGame(file, _paths.Ps2Dir, "ps2", "ps2_", "Sony PlayStation 2", "ps2pad");
+            g.Runnable = bios;
+            if (!bios) { g.Missing.Add("PS2 BIOS"); g.Problem = "needs a PlayStation 2 BIOS (emulators\\pcsx2\\bios)"; }
+            if (list.Any(o => o.Set == g.Set)) continue;
+            list.Add(g);
+            progress?.Invoke(g.Set.ToUpperInvariant(), "PS2");
+        }
+        return list;
+    }
+
+    /// <summary>Xbox 360 discs in xbox360\ (.iso, or an extracted game's default.xex), run by Xenia Canary. No BIOS.</summary>
+    List<GameInfo> ScanXbox360(Action<string, string>? progress)
+    {
+        var list = new List<GameInfo>();
+        if (!Directory.Exists(_paths.Xbox360Dir) || !File.Exists(_paths.XeniaExe)) return list;
+        foreach (var file in Directory.GetFiles(_paths.Xbox360Dir, "*", SearchOption.AllDirectories).OrderBy(f => f))
+        {
+            string ext = Path.GetExtension(file).ToLowerInvariant();
+            if (ext is not (".iso" or ".xex" or ".zar")) continue;
+            var g = DiscGame(file, _paths.Xbox360Dir, "xbox360", "x360_", "Xbox 360", "x360pad");
+            if (ext == ".xex" && g.Title.Equals("default", StringComparison.OrdinalIgnoreCase))
+            {
+                g.Title = new DirectoryInfo(Path.GetDirectoryName(file)!).Name;
+                g.Set = "x360_" + Regex.Replace(g.Title.ToLowerInvariant(), "[^a-z0-9]+", "");
+            }
+            g.Runnable = true;
+            if (list.Any(o => o.Set == g.Set)) continue;
+            list.Add(g);
+            progress?.Invoke(g.Set.ToUpperInvariant(), "360");
+        }
+        return list;
+    }
+
+    /// <summary>A console disc named "Some Game (USA)": title "Some Game", version "<console>, USA".</summary>
+    static GameInfo DiscGame(string file, string dir, string system, string prefix, string console, string pad)
+    {
+        var fi = new FileInfo(file);
+        string name = Path.GetFileNameWithoutExtension(fi.Name);
+        var tags = Regex.Matches(name, @"\(([^)]*)\)").Select(m => m.Groups[1].Value).ToList();
+        string title = Regex.Replace(name, @"\s*[\(\[][^\)\]]*[\)\]]", "").Trim();
+        return new GameInfo
+        {
+            System = system, FilePath = file, Zip = Path.GetRelativePath(dir, file), ZipSize = fi.Length, ZipTime = fi.LastWriteTimeUtc,
+            Set = prefix + Regex.Replace(title.ToLowerInvariant(), "[^a-z0-9]+", ""), Title = title,
+            Version = string.Join(", ", tags.Prepend(console)), Controls = new() { pad },
+        };
+    }
+
     static bool IsNaomiImage(string file)
     {
         try
@@ -313,6 +409,7 @@ class Library
                 if (o.TryGetProperty("year", out var yr) && yr.GetString() is string ys && ys != "") g.Year = ys;
                 if (o.TryGetProperty("players", out var pl) && pl.TryGetInt32(out int pn)) g.Players = pn;
                 if (o.TryGetProperty("crt", out var crt) && (crt.ValueKind == JsonValueKind.True || crt.ValueKind == JsonValueKind.False)) g.Crt = crt.GetBoolean();
+                if (o.TryGetProperty("crtLines", out var cl2) && cl2.TryGetInt32(out int lines) && lines > 0) g.CrtLines = lines;
                 if (o.TryGetProperty("flycast", out var fc) && fc.ValueKind == JsonValueKind.Object)
                     foreach (var p in fc.EnumerateObject())
                         g.Flycast[p.Name] = p.Value.ValueKind switch

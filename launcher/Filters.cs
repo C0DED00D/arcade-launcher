@@ -26,7 +26,7 @@ static class GameTags
                 "positional" => "Wheel",
                 "pedal" => "Pedal",
                 "lightgun" => "Light gun",
-                "jaguar" or "dcpad" or "sspad" => "Gamepad",
+                "jaguar" or "dcpad" or "sspad" or "psxpad" or "ps2pad" or "x360pad" => "Gamepad",
                 _ => null,
             };
             if (grp != null) yield return grp;

@@ -55,6 +55,12 @@
 !/emulators/flycast/ReShade.ini
 !/emulators/flycast/ArcadeCRT.ini
 
+!/emulators/pcsx2/
+/emulators/pcsx2/*
+!/emulators/pcsx2/inis/
+/emulators/pcsx2/inis/*
+!/emulators/pcsx2/inis/PCSX2.ini
+
 !/emulators/bigpemu/
 /emulators/bigpemu/*
 !/emulators/bigpemu/Data/
