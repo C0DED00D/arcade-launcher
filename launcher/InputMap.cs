@@ -582,12 +582,12 @@ static class MameCtrlr
         var kinds = new HashSet<string>();
         foreach (var type in eff.Keys)
         {
-            var m = System.Text.RegularExpressions.Regex.Match(type.ToUpperInvariant(), @"^P[1-4](_.+)$|^(START|COIN)[1-4]$");
+            var m = System.Text.RegularExpressions.Regex.Match(type.ToUpperInvariant(), @"^P[1-8](_.+)$|^(START|COIN)[1-8]$");
             if (m.Success) kinds.Add(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value);
         }
         static string Type(string kind, int p) => kind.StartsWith('_') ? $"P{p}{kind}" : $"{kind}{p}";
         var r = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
-        for (int slot = 1; slot <= Math.Max(4, slots); slot++)
+        for (int slot = 1; slot <= Math.Max(seats.Sides, slots); slot++)
         {
             bool chosen = seats.SideOfSlot.TryGetValue(slot, out int side);
             if (!chosen && !off.Contains(slot)) continue;     // its own player stayed out: leave it be

@@ -59,7 +59,8 @@ class MenuScreen
 
     // ---------------------------------------------------------------- character select
 
-    static readonly uint[] PlayerCol = { Canvas.Rgb(70, 130, 255), Canvas.Rgb(255, 70, 70), Canvas.Rgb(60, 210, 90), Canvas.Rgb(255, 200, 40) };
+    static readonly uint[] PlayerCol = { Canvas.Rgb(70, 130, 255), Canvas.Rgb(255, 70, 70), Canvas.Rgb(60, 210, 90), Canvas.Rgb(255, 200, 40),
+                                         Canvas.Rgb(190, 90, 255), Canvas.Rgb(40, 210, 220) };
 
     /// <summary>One card per character, a cursor and a status panel per player (CharSelect).</summary>
     public void DrawCharSelect(CharSelect cs, double t)
@@ -153,7 +154,8 @@ class MenuScreen
             }
 
             // the players on this card: an arrow and a tag each
-            const int tagW = 58, tagGap = 8;
+            const int tagGap = 8;
+            int tagW = Math.Min(58, (cardW - (on.Count - 1) * tagGap) / Math.Max(1, on.Count));
             int tagX = cx + (cardW - (on.Count * tagW + (on.Count - 1) * tagGap)) / 2;
             foreach (int s in on)
             {

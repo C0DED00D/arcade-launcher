@@ -2,9 +2,9 @@ namespace ArcadeLauncher;
 
 /// <summary>
 /// Character select, before a game whose player slots are fixed characters (config\games.json "characters": P1 is
-/// always Leonardo, and so on). Every player's own controls (input.json Mame.Ports P1..P4) get a cursor: P1 is always
+/// always Leonardo, and so on). Every player's own controls (input.json Mame.Ports P1..P6) get a cursor: P1 is always
 /// in, the others join with button 1 or Start. Stick left / right picks, button 1 or Start = ready, button 2 = undo
-/// (before ready: P2-P4 leave again, P1 goes back to the menu). Two players can't be ready on one character. Once
+/// (before ready: P2-P6 leave again, P1 goes back to the menu). Two players can't be ready on one character. Once
 /// everyone who joined is ready, a 3 second countdown (anyone joining stops it; a ready player pressing again skips
 /// it), then the launcher writes each player's controls onto their character's slot in MAME's
 /// ctrlr file (MameCtrlr.Write) and starts the game: MAME itself never knows.
@@ -14,7 +14,8 @@ sealed class CharSelect
     public enum Result { None, Done, Cancel }
 
     public readonly GameInfo Game;
-    public readonly int Sides;                  // players who can pick: one per character, at most 4
+    public const int MaxSides = 6;              // input.json Mame.Ports P1..P6
+    public readonly int Sides;                  // players who can pick: one per character, at most MaxSides
     public readonly int[] Cur;                  // [side] = character index (0-based)
     public readonly bool[] Joined, Ready;
     public readonly double[] Flash;             // [side] = when it last joined / got ready (for the screen)
@@ -29,7 +30,7 @@ sealed class CharSelect
     public CharSelect(GameInfo g, InputConfig cfg, double now)
     {
         Game = g;
-        Sides = Math.Min(4, g.Characters.Count);
+        Sides = Math.Min(MaxSides, g.Characters.Count);
         Cur = new int[Sides]; Joined = new bool[Sides]; Ready = new bool[Sides]; Flash = new double[Sides];
         OpenedAt = now;
         var ports = MameCtrlr.EffectivePorts(cfg, g);
@@ -148,7 +149,7 @@ sealed class CharSelect
         var joined = new HashSet<int>();
         for (int s = 0; s < Sides; s++)
             if (Joined[s]) { bySlot[Cur[s] + 1] = s + 1; joined.Add(s + 1); }
-        return new Seating(bySlot, joined);
+        return new Seating(bySlot, joined, Sides);
     }
 }
 
@@ -157,14 +158,15 @@ sealed class CharSelect
 /// switched off if its own player joined (their controls went elsewhere); a player who didn't join keeps their own slot
 /// unless someone chose it.
 /// </summary>
-sealed record Seating(Dictionary<int, int> SideOfSlot, HashSet<int> Joined)
+sealed record Seating(Dictionary<int, int> SideOfSlot, HashSet<int> Joined, int Sides)
 {
     /// <summary>
     /// Slots (of a game with this many) that nobody plays and that get no controls: an unchosen slot whose own player
-    /// joined, and every unchosen slot past 4 (no player owns those: MAME's own P5+ mapping would reuse P3/P4's devices).
+    /// joined, and every unchosen slot past the players who could pick (no player owns those; MAME's own mapping for
+    /// them could reuse another player's device).
     /// </summary>
     public IEnumerable<int> Off(int slots) =>
-        Enumerable.Range(1, Math.Max(4, slots)).Where(s => !SideOfSlot.ContainsKey(s) && (Joined.Contains(s) || s > 4));
+        Enumerable.Range(1, Math.Max(Sides, slots)).Where(s => !SideOfSlot.ContainsKey(s) && (Joined.Contains(s) || s > Sides));
 
     public override string ToString() =>
         string.Join(", ", SideOfSlot.OrderBy(kv => kv.Value).Select(kv => $"P{kv.Value} -> slot {kv.Key}"));
